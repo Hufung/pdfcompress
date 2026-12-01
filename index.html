@@ -3,68 +3,112 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cascade — compress PDFs in your browser</title>
-<meta name="description" content="A from-scratch JavaScript PDF compression algorithm. Recompress streams, prune metadata and downsample images — entirely on your device.">
-<link rel="stylesheet" href="style.css">
+<title>Cascade Studio — compress & edit PDFs in your browser</title>
+<meta name="description" content="A from-scratch JavaScript PDF toolkit: lossless/lossy compression, page reorder, rotate, delete, extract, merge and watermark — all on your device.">
+<link rel="stylesheet" href="style.css?v=2">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>🗜️</text></svg>">
 </head>
 <body>
-<div class="shell">
-  <header>
-    <h1>Cas<em>cade</em></h1>
-    <p class="tag">A PDF compressor written from scratch in JavaScript. Nothing leaves your device.</p>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">Cas<em>cade</em> <span>Studio</span></div>
+    <div class="topmeta">Local-only · no upload · zero dependencies</div>
   </header>
 
-  <main>
-    <section class="stage" id="stage">
-      <div class="drop">
-        <div class="big">Drop a PDF here</div>
-        <div class="sub">or <label class="pick">choose a file<input type="file" id="input" accept="application/pdf,.pdf"></label> · paste a file · ⌘/Ctrl+V</div>
-        <div class="fine">Local-only · no upload · no account</div>
-      </div>
-    </section>
+  <div class="layout">
 
-    <section class="panel">
-      <div class="row">
-        <label>Preset
-          <select id="preset">
-            <option value="balanced">Balanced — recommended</option>
-            <option value="lossless">Lossless — pack streams, keep every pixel</option>
-            <option value="aggressive">Aggressive — smallest</option>
-          </select>
-        </label>
-        <label>Image scale <b id="scaleVal">70%</b>
-          <input type="range" id="scale" min="0.4" max="1" step="0.05" value="0.7">
-        </label>
-        <label>JPEG quality <b id="qualityVal">72%</b>
-          <input type="range" id="quality" min="40" max="92" step="1" value="72">
-        </label>
-      </div>
-      <div class="actions">
-        <button id="run" class="primary" disabled>Compress PDF</button>
-        <button id="download" disabled>Download</button>
-        <div class="status" id="status"></div>
-        <div class="barwrap"><div class="bar" id="bar"></div></div>
-      </div>
-    </section>
+    <nav class="sidebar" id="sidebar">
+      <button class="tool active" data-tool="compress"><i>▣</i><span>Compress</span></button>
+      <button class="tool" data-tool="pages"><i>▤</i><span>Pages</span></button>
+      <button class="tool" data-tool="merge"><i>⊕</i><span>Merge</span></button>
+      <button class="tool" data-tool="watermark"><i>✎</i><span>Watermark</span></button>
+      <div class="side-foot" id="docInfo">No document</div>
+    </nav>
 
-    <section class="result" id="result" hidden>
-      <div class="compare">
-        <div class="box"><span class="k">BEFORE</span><b id="before">—</b></div>
-        <div class="arrow">→</div>
-        <div class="box good"><span class="k">AFTER</span><b id="after">—</b></div>
-      </div>
-      <div class="report" id="report"></div>
-    </section>
+    <main class="main">
 
-    <section class="notes">
-      <div><h3>What the algorithm does</h3><p><b>CASCADE</b> scans the file byte-by-byte for indirect objects, rebuilds a clean classic xref table, re-compresses Flate streams, strips inert metadata, and — when you allow it — re-encodes embedded JPEG photos at a lower resolution and quality. All object numbers and references are preserved, so the output opens like the original.</p></div>
-      <div><h3>Lossless mode</h3><p>Picks apart streams with no <code>/Filter</code> and Flate-compresses them (<code>/Filter /FlateDecode</code>), re-deflates existing Flate streams, and prunes metadata. Nothing visual changes: text, vectors and images are decoded identically. A 149 KB PDF with plain content streams shrank to 5 KB (96.6%) with pixel-identical rendered pages. If a "compressed" file would grow, the original is returned byte-for-byte.</p></div>
-      <div><h3>What it will not do</h3><p>It will not "find" detail lost in a photo; downsampling is lossy by design. Text and vector content are never touched — only compressed streams and JPEG images. Encrypted PDFs are not supported; decrypt them first.</p></div>
-    </section>
-  </main>
-  <footer>Local-only · MIT · CASCADE 1.0</footer>
+      <section class="dropzone" id="stage">
+        <div class="dz-inner">
+          <div class="dz-icon">＋</div>
+          <div class="dz-title">Drop a PDF here</div>
+          <div class="dz-sub">or <label class="pick">browse<input type="file" id="input" accept="application/pdf,.pdf" multiple></label> · paste · Ctrl+V</div>
+        </div>
+      </section>
+
+      <section class="panel tool-panel" id="panel-compress">
+        <h2>Compression <span class="hint">lossless packs plain streams; lossy downsamples photos</span></h2>
+        <div class="config">
+          <label>Preset
+            <select id="preset">
+              <option value="lossless">Lossless — pack streams, keep every pixel</option>
+              <option value="balanced" selected>Balanced — 70% photos, q72</option>
+              <option value="aggressive">Aggressive — 50% photos, q60</option>
+            </select>
+          </label>
+          <label>Image scale <b id="scaleVal">70%</b><input type="range" id="scale" min="0.4" max="1" step="0.05" value="0.7"></label>
+          <label>JPEG quality <b id="qualityVal">72%</b><input type="range" id="quality" min="40" max="92" step="1" value="72"></label>
+        </div>
+      </section>
+
+      <section class="panel tool-panel" id="panel-pages" hidden>
+        <h2>Page tools <span class="hint">drag cards to reorder · tick to select</span></h2>
+        <div class="pages" id="pages"></div>
+        <div class="config compact">
+          <label>Rotate selected
+            <select id="rotateDeg"><option value="90">+90°</option><option value="180">180°</option><option value="270">+270°</option></select>
+          </label>
+          <button id="rotateBtn">Rotate</button>
+          <button id="deleteBtn" class="danger">Delete selected</button>
+          <button id="extractBtn">Extract selected</button>
+          <button id="resetOrderBtn">Reset order</button>
+        </div>
+      </section>
+
+      <section class="panel tool-panel" id="panel-merge" hidden>
+        <h2>Merge PDFs <span class="hint">add files, then drag to set the order</span></h2>
+        <div class="merge-list" id="mergeList"></div>
+        <div class="config compact">
+          <button id="addMergeBtn">+ Add another PDF</button>
+          <button id="mergeBtn" class="primary">Merge all</button>
+        </div>
+      </section>
+
+      <section class="panel tool-panel" id="panel-watermark" hidden>
+        <h2>Watermark <span class="hint">stamp text on every page</span></h2>
+        <div class="config">
+          <label>Text<input type="text" id="wmText" value="DRAFT" placeholder="e.g. CONFIDENTIAL"></label>
+          <label>Font size <b id="wmSizeVal">60</b><input type="range" id="wmSize" min="20" max="120" step="5" value="60"></label>
+        </div>
+        <button id="wmBtn" class="primary">Apply watermark</button>
+      </section>
+
+      <section class="panel output" id="output" hidden>
+        <h2>Result</h2>
+        <div class="compare">
+          <div class="box"><span class="k">INPUT</span><b id="before">—</b></div>
+          <div class="arrow">→</div>
+          <div class="box good"><span class="k">OUTPUT</span><b id="after">—</b></div>
+        </div>
+        <div class="report" id="report"></div>
+      </section>
+
+      <section class="notes">
+        <div><h3>What it does</h3><p><b>CASCADE</b> scans the PDF byte-by-byte, rebuilds a clean xref, Flate-packs uncompressed streams, prunes metadata, and optionally downsamples photos. The page tools edit the page tree directly — reorder, rotate, delete, extract, merge and watermark — then re-serialise with valid references and offsets. No library, no upload.</p></div>
+        <div><h3>Lossless mode</h3><p>Streams with no <code>/Filter</code> are Flate-compressed; existing Flate streams are re-deflated. Text, vectors and images stay byte-identical. A 149 KB plain-stream PDF shrank to 5 KB (96.6%) with pixel-identical rendered pages. If a "compressed" file would grow, the original is returned unchanged.</p></div>
+        <div><h3>Limits</h3><p>Photo downsampling is lossy by design. Encrypted PDFs are not supported — decrypt first. Page thumbnails are shown as indexed cards (no raster preview needed), which keeps the whole tool dependency-free.</p></div>
+      </section>
+
+    </main>
+  </div>
+
+  <footer class="actionbar">
+    <button id="run" class="primary" disabled>Compress</button>
+    <button id="download" disabled>Download PDF</button>
+    <div class="status" id="status">Ready.</div>
+    <div class="barwrap"><div class="bar" id="bar"></div></div>
+  </footer>
 </div>
-<script type="module" src="js/app.js"></script>
+<script type="module" src="js/app.js?v=2"></script>
 </body>
 </html>

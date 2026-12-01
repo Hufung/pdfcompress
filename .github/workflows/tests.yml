@@ -22,5 +22,11 @@ jobs:
         run: |
           node --input-type=module --check < js/cascade.js
           node --input-type=module --check < js/app.js
-      - name: Unit tests (33 assertions, zero deps)
-        run: node tests/core.test.mjs
+      - name: Unit tests
+        run: |
+          node tests/core.test.mjs
+          node tests/edit.test.mjs
+      - name: Syntax gate (edit + app)
+        run: |
+          node --input-type=module --check < js/edit.js
+          node --input-type=module --check < js/app.js
