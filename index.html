@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cascade — compress PDFs in your browser</title>
+<meta name="description" content="A from-scratch JavaScript PDF compression algorithm. Recompress streams, prune metadata and downsample images — entirely on your device.">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>🗜️</text></svg>">
+</head>
+<body>
+<div class="shell">
+  <header>
+    <h1>Cas<em>cade</em></h1>
+    <p class="tag">A PDF compressor written from scratch in JavaScript. Nothing leaves your device.</p>
+  </header>
+
+  <main>
+    <section class="stage" id="stage">
+      <div class="drop">
+        <div class="big">Drop a PDF here</div>
+        <div class="sub">or <label class="pick">choose a file<input type="file" id="input" accept="application/pdf,.pdf"></label> · paste a file · ⌘/Ctrl+V</div>
+        <div class="fine">Local-only · no upload · no account</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="row">
+        <label>Preset
+          <select id="preset">
+            <option value="balanced">Balanced — recommended</option>
+            <option value="lossless">Lossless — structure only</option>
+            <option value="aggressive">Aggressive — smallest</option>
+          </select>
+        </label>
+        <label>Image scale <b id="scaleVal">70%</b>
+          <input type="range" id="scale" min="0.4" max="1" step="0.05" value="0.7">
+        </label>
+        <label>JPEG quality <b id="qualityVal">72%</b>
+          <input type="range" id="quality" min="40" max="92" step="1" value="72">
+        </label>
+      </div>
+      <div class="actions">
+        <button id="run" class="primary" disabled>Compress PDF</button>
+        <button id="download" disabled>Download</button>
+        <div class="status" id="status"></div>
+        <div class="barwrap"><div class="bar" id="bar"></div></div>
+      </div>
+    </section>
+
+    <section class="result" id="result" hidden>
+      <div class="compare">
+        <div class="box"><span class="k">BEFORE</span><b id="before">—</b></div>
+        <div class="arrow">→</div>
+        <div class="box good"><span class="k">AFTER</span><b id="after">—</b></div>
+      </div>
+      <div class="report" id="report"></div>
+    </section>
+
+    <section class="notes">
+      <div><h3>What the algorithm does</h3><p><b>CASCADE</b> scans the file byte-by-byte for indirect objects, rebuilds a clean classic xref table, re-compresses Flate streams, strips inert metadata, and — when you allow it — re-encodes embedded JPEG photos at a lower resolution and quality. All object numbers and references are preserved, so the output opens like the original.</p></div>
+      <div><h3>What it will not do</h3><p>It will not "find" detail lost in a photo; downsampling is lossy by design. Text and vector content are never touched — only compressed streams and JPEG images. Encrypted PDFs are not supported; decrypt them first.</p></div>
+    </section>
+  </main>
+  <footer>Local-only · MIT · CASCADE 1.0</footer>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+name: tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  algorithm:
+    name: CASCADE algorithm (node)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax gate
+        run: |
+          node --input-type=module --check < js/cascade.js
+          node --input-type=module --check < js/app.js
+      - name: Unit tests (33 assertions, zero deps)
+        run: node tests/core.test.mjs
