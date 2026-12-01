@@ -106,9 +106,10 @@ async function run() {
     el.report.innerHTML = [
       ['objects', report.objects],
       ['streams recompressed', report.streamsRecompressed],
+      ['plain streams packed', report.streamsNewlyCompressed || 0],
       ['images downsampled', report.imagesDownsampled || 0],
       ['metadata pruned', report.metadataRemoved],
-      ['saved', pct + '%'],
+      ['saved', report.fellBack ? '0% (kept original)' : pct + '%'],
       ['engine', VERSION],
     ].map(([k, v]) => `<div class="rep"><span>${k}</span><b>${v}</b></div>`).join('');
     el.result.hidden = false;

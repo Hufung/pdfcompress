@@ -270,24 +270,41 @@ export async function compressPDF(input, options = {}) {
       if (t.length !== before) { body = latinToBytes(t); report.metadataRemoved++; }
     }
 
-    // recompress Flate streams
+    // ── LOSSLESS CORE ──────────────────────────────────────────────
+    // Recompress Flate streams, AND compress streams that have no /Filter at
+    // all (plain PostScript content). Adding /Filter /FlateDecode to an
+    // uncompressed stream is mathematically lossless — it is the single
+    // biggest win for PDFs written by generators that skip compression.
     if (opts.recompressStreams && o.streamDataStart >= 0 && o.streamDataEnd > o.streamDataStart) {
-      if (/\/FlateDecode/.test(o.dictText) && !/\/DCTDecode|\/JPXDecode|\/CCITTFaxDecode/.test(o.dictText)) {
+      const isFlate = /\/FlateDecode/.test(o.dictText);
+      const isOther = /\/DCTDecode|\/JPXDecode|\/CCITTFaxDecode|\/RunLengthDecode|\/LZWDecode/.test(o.dictText);
+      const noFilter = !/\/Filter/.test(o.dictText);
+      if ((isFlate || noFilter) && !isOther) {
         const raw = buf.subarray(o.streamDataStart, o.streamDataEnd);
-        const inflated = await inflateRaw(raw);
-        if (inflated) {
-          const deflated = await deflateRaw(inflated);
+        let deflated;
+        if (isFlate) {
+          const inflated = await inflateRaw(raw);
+          if (!inflated) { /* undecodable flate: leave alone */ }
+          else deflated = await deflateRaw(inflated);
+        } else {
+          // Plain, uncompressed content: compress it directly.
+          deflated = await deflateRaw(raw);
+        }
+        if (deflated && deflated.length < raw.length) {
+          let dictFixed = o.dictText.replace(/\/Length\s+(\d+|\d+\s+\d+\s+R)/, '/Length ' + deflated.length);
+          if (noFilter) {
+            // Insert /Filter /FlateDecode right after the leading "<<".
+            dictFixed = dictFixed.replace('<<', '<< /Filter /FlateDecode');
+          }
+          body = concatBytes(
+            latinToBytes(dictFixed + '\nstream\n'),
+            deflated,
+            latinToBytes('\nendstream')
+          );
           report.streamBytesBefore += raw.length;
           report.streamBytesAfter += deflated.length;
-          if (deflated.length < raw.length) {
-            const dictFixed = o.dictText.replace(/\/Length\s+(\d+|\d+\s+\d+\s+R)/, '/Length ' + deflated.length);
-            body = concatBytes(
-              latinToBytes(dictFixed + '\nstream\n'),
-              deflated,
-              latinToBytes('\nendstream')
-            );
-            report.streamsRecompressed++;
-          }
+          report.streamsRecompressed++;
+          if (noFilter) report.streamsNewlyCompressed = (report.streamsNewlyCompressed || 0) + 1;
         }
       }
     }

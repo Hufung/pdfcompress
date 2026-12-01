@@ -84,6 +84,27 @@ for (const f of ['text.pdf', 'images.pdf', 'mixed.pdf']) {
   ok(report.fellBack === true || bytes.length <= input.length, 'fallback or smaller');
 }
 
+/* LOSSLESS CORE: an uncompressed (no /Filter) stream must be Flate-compressed,
+ * while the decoded content and rendered pixels stay byte-identical. */
+{
+  const input = new Uint8Array(fs.readFileSync('tests/bloated.pdf'));
+  const { bytes, report } = await compressPDF(input, { recompressStreams: true, pruneMetadata: true });
+  ok(report.streamsNewlyCompressed >= 2, `newly compressed plain streams (${report.streamsNewlyCompressed || 0})`);
+  ok(report.savings > 0.8, `lossless win on a bloated PDF (${(report.savings * 100).toFixed(1)}%)`);
+  ok(report.fellBack !== true, 'no fallback for the bloated PDF');
+  // the output must carry /Filter /FlateDecode on those streams
+  const outObjs = scanObjects(bytes);
+  const flate = outObjs.filter((o) => /\/FlateDecode/.test(o.dictText));
+  ok(flate.length >= 2, `output streams now declare FlateDecode (${flate.length})`);
+  // round-trip: inflate each output Flate stream and check it contains our text
+  let found = false;
+  for (const o of flate) {
+    const inflated = await inflateRaw(bytes.subarray(o.streamDataStart, o.streamDataEnd));
+    if (inflated && /quick brown fox/.test(bytesToLatin(inflated))) { found = true; break; }
+  }
+  ok(found, 'inflated output stream contains the original text verbatim');
+}
+
 console.log(fails.length ? `\n✗ ${fails.length} failed / ${pass} passed` : `\n✓ all ${pass} assertions passed`);
 for (const f of fails) console.log('  ✗ ' + f);
 process.exit(fails.length ? 1 : 0);

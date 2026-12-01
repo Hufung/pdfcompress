@@ -56,7 +56,7 @@ call('Page.enable');call('Runtime.enable')
 call('Page.navigate',{'url':BASE+'/index.html'})
 time.sleep(2)
 print('shell:',js('JSON.stringify({title:document.title,hasApp:!!window.__cascade,runDisabled:document.getElementById("run").disabled})'))
-for fname,preset in [('text.pdf','lossless'),('images.pdf','balanced'),('mixed.pdf','aggressive')]:
+for fname,preset in [('bloated.pdf','lossless'),('text.pdf','lossless'),('images.pdf','balanced'),('mixed.pdf','aggressive')]:
     src=open(root+'/tests/'+fname,'rb').read()
     b64=base64.b64encode(src).decode()
     print(f'\n--- {fname} preset={preset} ({len(src)}B) ---')

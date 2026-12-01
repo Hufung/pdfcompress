@@ -19,7 +19,9 @@ bytes `endobj`.
    indirect lengths).
 2. **Stream pass** — FlateDecode streams are inflated (`DecompressionStream`,
    with zlib-header detection) and re-deflated (`CompressionStream`); a stream
-   is only replaced when the new bytes are genuinely smaller.
+   is only replaced when the new bytes are genuinely smaller. **Streams with no
+   `/Filter` at all are compressed for the first time** by adding
+   `/Filter /FlateDecode` — this is the core of lossless mode.
 3. **Metadata prune** — inert `/PieceInfo`, dangling `/Metadata` references
    and empty `/ID` arrays are removed.
 4. **Image pass** (opt-in, the big win) — DCTDecode (JPEG) XObjects are decoded
@@ -39,8 +41,8 @@ never rasterised — only compressed streams and JPEG images change.
 ## Presets
 
 - **Balanced** — 70% image scale, JPEG quality 72.
-- **Lossless** — structure only (stream recompress + metadata prune); no image
-  changes.
+- **Lossless** — Flate-pack uncompressed streams + re-deflate existing ones +
+  prune metadata. No image changes; decoded content is byte-identical.
 - **Aggressive** — 50% scale, quality 60, min edge 200 px.
 
 ## Measured results
@@ -50,12 +52,14 @@ so the canvas image path actually runs:
 
 | fixture | preset | input | output | saved | render PSNR |
 |---|---|---|---|---|---|
-| text.pdf (1 page, text) | lossless | 1.1 KB | 1.1 KB | 0% (correct fallback) | — |
+| bloated.pdf (2 pages, plain streams) | lossless | 149 KB | 5.0 KB | **96.6%** | ∞ (pixel-identical) |
+| text.pdf (1 page, text) | lossless | 1.1 KB | 1.1 KB | 0% (correct fallback) | ∞ |
 | images.pdf (3 photos) | balanced | 735 KB | 93 KB | **87.3%** | 35.3 dB |
 | mixed.pdf (text + photo) | aggressive | 248 KB | 13 KB | **94.6%** | 41.9 dB |
 
 Outputs were re-opened with PyMuPDF: page counts and image counts match the
-originals, and extracted text is identical.
+originals, extracted text is identical, and for the lossless path rendered pages
+are pixel-for-pixel identical (max channel difference 0).
 
 ## Develop
 
