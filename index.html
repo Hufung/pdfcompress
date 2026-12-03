@@ -23,6 +23,8 @@
       <button class="tool" data-tool="pages"><i>▤</i><span>Pages</span></button>
       <button class="tool" data-tool="merge"><i>⊕</i><span>Merge</span></button>
       <button class="tool" data-tool="watermark"><i>✎</i><span>Watermark</span></button>
+      <button class="tool" data-tool="extract"><i>⇩</i><span>PDF →</span></button>
+      <button class="tool" data-tool="topdf"><i>⇧</i><span>→ PDF</span></button>
       <div class="side-foot" id="docInfo">No document</div>
     </nav>
 
@@ -31,7 +33,7 @@
       <section class="dropzone" id="stage">
         <div class="dz-inner">
           <div class="dz-icon">＋</div>
-          <div class="dz-title">Drop a PDF here</div>
+          <div class="dz-title" id="dzTitle">Drop a PDF here</div>
           <div class="dz-sub">or <label class="pick">browse<input type="file" id="input" accept="application/pdf,.pdf" multiple></label> · paste · Ctrl+V</div>
         </div>
       </section>
@@ -83,6 +85,51 @@
         <button id="wmBtn" class="primary">Apply watermark</button>
       </section>
 
+      <section class="panel tool-panel" id="panel-extract" hidden>
+        <h2>PDF → other formats <span class="hint">text + images preserved, all on-device</span></h2>
+        <div class="config">
+          <label>Output
+            <select id="extractMode">
+              <option value="docx">DOCX — editable text, headings, images</option>
+              <option value="images">Images — every embedded photo (JPG/PNG)</option>
+              <option value="pages">Page images — render each page (PNG)</option>
+              <option value="text">Plain text (.txt)</option>
+            </select>
+          </label>
+          <label id="pageScaleWrap" hidden>Render scale <b id="pageScaleVal">2×</b><input type="range" id="pageScale" min="1" max="4" step="0.5" value="2"></label>
+          <label class="chk" id="keepBreaksWrap"><input type="checkbox" id="keepBreaks" checked> Page break per PDF page</label>
+        </div>
+        <p class="hint" style="margin:10px 0 0">DOCX keeps headings (by font size), bold/italic, centred text and embedded photos. Image-only scans have no text layer — use “Page images” and OCR them separately.</p>
+      </section>
+
+      <section class="panel tool-panel" id="panel-topdf" hidden>
+        <h2>Anything → PDF <span class="hint">JPG · PNG · DOCX · MD → PDF, fully on-device</span></h2>
+        <div class="config">
+          <label>Page size
+            <select id="pdfPageSize">
+              <option value="a4">A4</option>
+              <option value="letter">US Letter</option>
+              <option value="a5">A5</option>
+              <option value="image">Match each image exactly</option>
+            </select>
+          </label>
+          <label>Margin <b id="marginVal">24 pt</b><input type="range" id="margin" min="0" max="96" step="4" value="24"></label>
+          <label>Merge into
+            <select id="mergeMode">
+              <option value="one">One PDF (all files, in order)</option>
+              <option value="each">One PDF per file (.zip)</option>
+            </select>
+          </label>
+        </div>
+        <div id="convList" class="merge-list" style="margin-top:12px"></div>
+        <div class="config compact">
+          <button id="addConvBtn">+ Add JPG / PNG / DOCX / MD</button>
+          <button id="clearConvBtn">Clear queue</button>
+          <label class="fontpick">CJK font (.ttf)<input type="file" id="fontInput" accept=".ttf,font/ttf,application/x-font-ttf"></label>
+        </div>
+        <p class="hint" style="margin:10px 0 0">Images become one page each. DOCX keeps headings, emphasis, lists, tables and pictures. Markdown keeps headings, lists, quotes and code blocks. Chinese/Japanese/Korean text needs a Unicode font — pick one above, or the bundled Noto Sans SC loads automatically.</p>
+      </section>
+
       <section class="panel output" id="output" hidden>
         <h2>Result</h2>
         <div class="compare">
@@ -106,9 +153,10 @@
     <button id="run" class="primary" disabled>Compress</button>
     <button id="download" disabled>Download PDF</button>
     <div class="status" id="status">Ready.</div>
+    <button id="downloadZip" hidden>Download all images (.zip)</button>
     <div class="barwrap"><div class="bar" id="bar"></div></div>
   </footer>
 </div>
-<script type="module" src="js/app.js?v=2"></script>
+<script type="module" src="js/app.js?v=3"></script>
 </body>
 </html>

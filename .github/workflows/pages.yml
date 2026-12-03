@@ -23,11 +23,15 @@ jobs:
       - name: Assemble the site (exclude tooling + fixtures)
         run: |
           mkdir -p _site
-          cp -r index.html style.css js _site/
+          cp -r index.html style.css js assets _site/
           # tests/ and fixtures are deliberately NOT published
           test -f _site/js/cascade.js
           test -f _site/js/edit.js
           test -f _site/js/app.js
+          test -f _site/js/pdftext.js
+          test -f _site/js/pdfwrite.js
+          test -f _site/js/convert.js
+          test -f _site/assets/NotoSansSC-subset.ttf
           echo "files: $(find _site -type f | wc -l)"
       - uses: actions/upload-pages-artifact@v3
         with:

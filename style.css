@@ -64,6 +64,7 @@ button.danger{color:var(--danger)}
 .mergecard{border:1px solid var(--line);border-radius:8px;background:var(--pan2);padding:10px;cursor:grab;display:flex;justify-content:space-between}
 .mergecard.drag{opacity:.5}
 .mergecard.over{border-color:var(--accent)}
+.tag{font-style:normal;font-size:10px;letter-spacing:.06em;padding:1px 6px;border-radius:5px;background:#243044;color:var(--accent2);margin-left:4px}
 .notes{margin-top:24px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px;color:var(--dim)}
 .notes h3{color:var(--ink);font-size:13px;margin:0 0 6px}
 .notes p{margin:0;font-size:12.5px}
@@ -80,3 +81,11 @@ button.danger{color:var(--danger)}
   .notes{grid-template-columns:1fr}
   .config label{min-width:100%}
 }
+
+/* ── convert UI ───────────────────────────────────────────────── */
+.mini{border:1px solid var(--line);background:transparent;color:var(--muted,#8b93a7);border-radius:6px;padding:1px 6px;margin-left:6px;cursor:pointer;font-size:11px;line-height:1.5}
+.mini:hover{border-color:var(--accent);color:var(--accent2)}
+.fontpick{display:flex;align-items:center;gap:8px;font-size:12px}
+.fontpick input[type=file]{max-width:200px;font-size:11px}
+.chk{display:flex;align-items:center;gap:8px}
+.chk input{width:auto}

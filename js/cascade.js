@@ -154,13 +154,16 @@ export async function deflateRaw(data) {
     const stream = new Blob([data]).stream().pipeThrough(cs);
     return new Uint8Array(await new Response(stream).arrayBuffer());
   }
-  return zlibWrap(storeDeflate(data));
+  return zlibWrap(storeDeflate(data), data);
 }
 
-/* Wrap raw deflate bytes in a valid zlib stream. */
-export function zlibWrap(raw) {
+/* Wrap raw deflate bytes in a valid zlib stream. The adler32 is a checksum of
+ * the DECOMPRESSED data, not of the deflate payload — checksumming `raw` here
+ * yields a stream every conforming inflater rejects ("incorrect data check"). */
+export function zlibWrap(raw, original) {
+  const src = original || raw;
   let a = 1, b = 0;
-  for (let i = 0; i < raw.length; i++) { a = (a + raw[i]) % 65521; b = (b + a) % 65521; }
+  for (let i = 0; i < src.length; i++) { a = (a + src[i]) % 65521; b = (b + a) % 65521; }
   const adler = ((b << 16) | a) >>> 0;
   return concatBytes(new Uint8Array([0x78, 0x9c]), raw,
     new Uint8Array([(adler >>> 24) & 255, (adler >>> 16) & 255, (adler >>> 8) & 255, adler & 255]));
@@ -201,7 +204,111 @@ export async function inflateRaw(data) {
       return new Uint8Array(await new Response(stream).arrayBuffer());
     } catch { /* not valid flate */ }
   }
-  return null;
+  // Fallback: pure-JS INFLATE. Some engines (embedded browsers, older WebViews)
+  // ship CompressionStream but no DecompressionStream, and the conversion tools
+  // cannot decode PNG/PDF streams without it.
+  const raw = isZlibWrapped(data) ? data.subarray(2, Math.max(2, data.length - 4)) : data;
+  return inflateJS(raw);
+}
+function isZlibWrapped(d) {
+  return d.length > 2 && d[0] === 0x78 && ((d[0] * 256 + d[1]) % 31 === 0);
+}
+
+/* RFC 1951 inflate — fixed + dynamic Huffman blocks, stored blocks. */
+export function inflateJS(data) {
+  let bitPos = 0;
+  const bits = (n) => {
+    let v = 0;
+    for (let i = 0; i < n; i++) {
+      const byte = data[(bitPos >> 3)];
+      if (byte === undefined) throw new Error('inflate: unexpected end of data');
+      v |= ((byte >> (bitPos & 7)) & 1) << i;
+      bitPos++;
+    }
+    return v;
+  };
+  const out = [];
+  const buildHuffman = (lengths) => {
+    const maxLen = Math.max(...lengths);
+    const blCount = new Array(maxLen + 1).fill(0);
+    for (const l of lengths) if (l) blCount[l]++;
+    const nextCode = new Array(maxLen + 2).fill(0);
+    let code = 0;
+    for (let b = 1; b <= maxLen; b++) { code = (code + blCount[b - 1]) << 1; nextCode[b] = code; }
+    const table = {};
+    for (let i = 0; i < lengths.length; i++) {
+      const l = lengths[i];
+      if (!l) continue;
+      table[`${l}:${nextCode[l]}`] = i;
+      nextCode[l]++;
+    }
+    return { table, maxLen };
+  };
+  const decodeSym = (huff) => {
+    let code = 0;
+    for (let len = 1; len <= huff.maxLen; len++) {
+      code = (code << 1) | bits(1);
+      const v = huff.table[`${len}:${code}`];
+      if (v !== undefined) return v;
+    }
+    throw new Error('inflate: bad huffman code');
+  };
+  const LEN_BASE = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+  const LEN_EXTRA = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+  const DIST_BASE = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+  const DIST_EXTRA = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+  while (true) {
+    const final = bits(1);
+    const type = bits(2);
+    if (type === 0) {
+      bitPos = (bitPos + 7) & ~7;
+      const len = (data[bitPos >> 3] | (data[(bitPos >> 3) + 1] << 8)) >>> 0;
+      bitPos += 32; // skip LEN and NLEN; block data starts after both
+      for (let i = 0; i < len; i++) {
+        out.push(data[(bitPos >> 3) + i] & 255);
+      }
+      bitPos += len * 8;
+    } else {
+      let lit, dist;
+      if (type === 1) {
+        const lens = new Array(288).fill(0);
+        for (let i = 0; i < 144; i++) lens[i] = 8;
+        for (let i = 144; i < 256; i++) lens[i] = 9;
+        for (let i = 256; i < 280; i++) lens[i] = 7;
+        for (let i = 280; i < 288; i++) lens[i] = 8;
+        lit = buildHuffman(lens);
+        dist = buildHuffman(new Array(30).fill(5));
+      } else if (type === 2) {
+        const hlit = bits(5) + 257, hdist = bits(5) + 1, hclen = bits(4) + 4;
+        const order = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+        const clens = new Array(19).fill(0);
+        for (let i = 0; i < hclen; i++) clens[order[i]] = bits(3);
+        const chuff = buildHuffman(clens);
+        const lens = [];
+        while (lens.length < hlit + hdist) {
+          const sym = decodeSym(chuff);
+          if (sym < 16) { lens.push(sym); continue; }
+          if (sym === 16) { const n = bits(2) + 3; const prev = lens[lens.length - 1]; for (let i = 0; i < n; i++) lens.push(prev); }
+          else if (sym === 17) { const n = bits(3) + 3; for (let i = 0; i < n; i++) lens.push(0); }
+          else { const n = bits(7) + 11; for (let i = 0; i < n; i++) lens.push(0); }
+        }
+        lit = buildHuffman(lens.slice(0, hlit));
+        dist = buildHuffman(lens.slice(hlit));
+      } else throw new Error('inflate: bad block type');
+      while (true) {
+        const sym = decodeSym(lit);
+        if (sym < 256) { out.push(sym); continue; }
+        if (sym === 256) break;
+        const li = sym - 257;
+        const len = LEN_BASE[li] + bits(LEN_EXTRA[li]);
+        const dsym = decodeSym(dist);
+        const d = DIST_BASE[dsym] + bits(DIST_EXTRA[dsym]);
+        for (let i = 0; i < len; i++) out.push(out[out.length - d]);
+      }
+    }
+    if (final) break;
+  }
+  return Uint8Array.from(out);
 }
 
 /* ── main pipeline ────────────────────────────────────────────── */

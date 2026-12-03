@@ -22,10 +22,14 @@ jobs:
         run: |
           node --input-type=module --check < js/cascade.js
           node --input-type=module --check < js/app.js
+          node --input-type=module --check < js/pdftext.js
+          node --input-type=module --check < js/pdfwrite.js
+          node --input-type=module --check < js/convert.js
       - name: Unit tests
         run: |
           node tests/core.test.mjs
           node tests/edit.test.mjs
+          node --test tests/convert.test.mjs
       - name: Syntax gate (edit + app)
         run: |
           node --input-type=module --check < js/edit.js
