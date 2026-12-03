@@ -3,3 +3,8 @@ node_modules/
 site/
 _site/
 *.pyc
+
+# Local Netlify folder
+.netlify
+dist/
+.agents/

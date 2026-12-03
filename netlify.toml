@@ -1,0 +1,25 @@
+# CASCADE Studio — Netlify publish config.
+#
+# The site is plain static files (no build step): index.html + style.css + js/ +
+# assets/. A HEAD build prunes the repo-only directories so tests, fixtures and
+# agent config never reach the public site.
+
+[build]
+  publish = "dist"
+  command = "node tools/netlify-build.mjs"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800, immutable"
+
+[[headers]]
+  for = "/js/*"
+  [headers.values]
+    Cache-Control = "public, max-age=600"
